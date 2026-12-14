@@ -1,0 +1,101 @@
+name: skyblock-mcp
+
+x-app: &app
+  image: skyblock-mcp-bridge:local
+  pull_policy: never
+  build: .
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+
+services:
+  setup:
+    <<: *app
+    profiles: [setup]
+    user: "0:0"
+    entrypoint: ["python", "configure.py"]
+    volumes:
+      - backend_config:/config/backend
+      - bridge_config:/config/bridge
+      - tunnel_config:/config/tunnel
+
+  redis:
+    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    tmpfs: ["/data"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  backend:
+    # SkyCryptWebsite/SkyCrypt-Backend commit 70bbc86
+    image: ghcr.io/skycryptwebsite/skycrypt-backend:dev@sha256:45c2fe124e984e30b9f15a45f530a2cd8c366f8d44ea4c129a9287395034cddc
+    platform: linux/amd64
+    depends_on:
+      redis: {condition: service_healthy}
+    volumes:
+      - backend_config:/config:ro
+      - assets:/app/cache
+    environment:
+      REDIS_HOST: redis
+      SKYCRYPT_PREFORK: "false"
+      SKYCRYPT_MEMORY_LIMIT: 2GiB
+      DOMAIN: http://backend:8080
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        test -s /config/hypixel || { echo 'Run setup first.' >&2; exit 1; }
+        HYPIXEL_API_KEY=$$(cat /config/hypixel)
+        SERVER_API_TOKEN=$$(cat /config/token)
+        export HYPIXEL_API_KEY SERVER_API_TOKEN
+        exec ./main
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/api/source"]
+      start_period: 5m
+      interval: 10s
+      timeout: 4s
+      retries: 6
+
+  bridge:
+    <<: *app
+    depends_on:
+      backend: {condition: service_healthy}
+    volumes:
+      - bridge_config:/config:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; r=u.Request('http://127.0.0.1:18766/mcp', b'{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\"}', {'Content-Type':'application/json','Accept':'application/json, text/event-stream'}); assert b'skyblock_overview' in u.urlopen(r,timeout=3).read()"]
+      start_period: 45s
+      interval: 10s
+      timeout: 5s
+      retries: 4
+
+  tunnel:
+    image: ghcr.io/openai/tunnel-client:v0.0.23@sha256:6142bf2ce43d806076f2feaeb1517c526117febd68a6b458b7b9dc9d3225a1b7
+    depends_on:
+      bridge: {condition: service_healthy}
+    network_mode: service:bridge
+    volumes:
+      - tunnel_config:/config:ro
+    entrypoint: ["/bin/sh", "-ec"]
+    command:
+      - |
+        exec /usr/bin/tunnel-client run \
+          --control-plane.tunnel-id "$$(cat /config/id)" \
+          --control-plane.api-key file:/config/runtime \
+          --mcp.server-url http://127.0.0.1:18766/mcp \
+          --mcp.oauth-discovery disabled --log.format struct-text --log.level warn \
+          --health.listen-addr 127.0.0.1:8080
+    healthcheck:
+      test: ["CMD", "/usr/bin/tunnel-client", "health", "--port", "8080", "--require-control-plane-poll"]
+      start_period: 45s
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  backend_config:
+  bridge_config:
+  tunnel_config:
+  assets:

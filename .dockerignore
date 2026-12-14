@@ -1,0 +1,6 @@
+*
+!pyproject.toml
+!uv.lock
+!server.py
+!configure.py
+!test_bridge.py
