@@ -1,4 +1,14 @@
-# SkyBlock MCP
+<h1 align="center">
+  <img src="assets/SkyBlock-x-MCP.gif" alt="SkyBlock MCP" width="860">
+</h1>
+
+<p align="center">
+  <a href="https://github.com/justinlam747/Skyblock-MCP/archive/refs/heads/main.zip"><img src="https://img.shields.io/badge/download-ZIP-238636?logo=github&amp;logoColor=white" alt="Download ZIP"></a>
+  <a href="https://github.com/justinlam747/Skyblock-MCP/actions/workflows/test.yml"><img src="https://github.com/justinlam747/Skyblock-MCP/actions/workflows/test.yml/badge.svg?branch=main" alt="Docker setup tests"></a>
+  <a href="pyproject.toml"><img src="https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.12 or newer"></a>
+  <a href="https://github.com/justinlam747/Skyblock-MCP"><img src="https://img.shields.io/github/license/justinlam747/Skyblock-MCP" alt="Project license"></a>
+  <a href="https://github.com/justinlam747/Skyblock-MCP/stargazers"><img src="https://img.shields.io/github/stars/justinlam747/Skyblock-MCP?style=flat" alt="GitHub stars"></a>
+</p>
 
 Give ChatGPT read-only access to one Hypixel SkyBlock account. Ask about gear, skills, Magical Power, pets, dungeons, Slayer and estimated net worth.
 
